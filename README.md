@@ -1,89 +1,117 @@
-Phishing URL Detector
+# Phishing URL Detector
 
-A Python-based cybersecurity application designed to identify potentially malicious phishing URLs through rule-based analysis. The application includes a graphical user interface (GUI) built with Tkinter and maintains a history of scanned URLs for review and analysis.
+A Python URL-risk detector with a Tkinter desktop interface, explainable
+rule-based checks, optional Random Forest classification, scan history, and
+dataset evaluation. The rules are heuristics, not a guarantee that a URL is
+safe or malicious.
 
----
+## Features
 
-Project Overview
+- Parses a URL with Python's `urllib.parse` and checks host/path keywords
+  separately from query strings and fragments.
+- Checks URL length, HTTP, host user information (`@`), IP hosts, hyphens,
+  subdomain depth, known URL shorteners, punycode, suspicious TLDs, and
+  suspicious keywords.
+- Returns a label, risk score, and reasons. The original
+  `detect_phishing(url)` function remains available and returns a label string.
+- Uses the trained Random Forest model automatically when it is present;
+  otherwise, it uses the rule-based detector.
+- The Tkinter GUI explains results, records scans to `history.csv`, opens scan
+  history with the system's default application, and exports a CSV report.
+- `train_model.py` trains and saves a model; `evaluate.py` reports metrics
+  against a labelled test split.
 
-Phishing attacks remain one of the most prevalent cyber threats, often used to steal sensitive information such as usernames, passwords, and banking credentials. This project evaluates URLs using predefined security rules to help identify potentially suspicious or phishing websites.
+## Requirements
 
----
+- Python 3.10 or later
+- Tkinter (often included with Python; on some Linux distributions install
+  `python3-tk` separately)
+- Packages in `requirements.txt`
 
-Features
+Install the Python packages:
 
-- Rule-based phishing URL detection
-- Simple and user-friendly Tkinter GUI
-- Automatic scan history logging
-- View previous scan history
-- Timestamp for each scan
-- Clear input functionality
-- Lightweight and easy to use
+```text
+python -m pip install -r requirements.txt
+```
 
----
+## Run the application
 
-Technologies Used
-
-- Python 3
-- Tkinter
-- Regular Expressions (Regex)
-- File Handling
-- Date and Time Module
-
----
-
-Project Structure
-
-Phishing_URL_Detector/
-│── app.py
-│── detector.py
-│── gui.py
-│── history.txt
-│── history.csv
-│── requirements.txt
-│── README.md
-
----
-
-Installation
-
-1. Install Python 3.10 or later.
-2. Download or clone this repository.
-3. Open the project folder in Visual Studio Code.
-4. Run the application:
-
+```text
 python gui.py
+```
 
----
+To use the command-line detector:
 
-Application Features
+```text
+python app.py
+```
 
-- Detects suspicious URLs
-- Displays scan results instantly
-- Stores scan history
-- Provides an easy-to-use graphical interface
+The GUI initially uses rules. After a successful training run, it automatically
+uses `model/phishing_url_detector.joblib` when that model file is available.
 
----
+## Dataset setup
 
-Academic Project
+No dataset or pretrained model is included. Obtain a labelled dataset from a
+reputable source such as PhishTank or a Kaggle dataset, and ensure it contains
+both phishing and legitimate examples. Save it as `data/dataset.csv` with a
+header row containing these columns:
 
-Course: B.Sc. Computer Science (Cyber Security)
+```csv
+url,label
+```
 
-This project was developed to demonstrate practical knowledge of Python programming, GUI development, cybersecurity fundamentals, and phishing URL detection techniques.
+The detector accepts common labels including `phishing`,
+`legitimate`, `benign`, `safe`, and `malicious` (or `1`/`0`). The dataset and
+trained model are ignored by Git; do not commit a large dataset or generated
+model.
 
----
+## Train and evaluate
 
-Future Improvements
+Train a Random Forest model from the dataset:
 
-- Machine learning-based phishing detection
-- Domain reputation analysis
-- VirusTotal API integration
-- WHOIS lookup
-- URL reputation scoring
-- Report export functionality
+```text
+python train_model.py
+```
 
----
+The script uses a stratified 80/20 train/test split, prints holdout accuracy,
+precision, recall, F1, and a confusion matrix, then saves the trained model.
+Both classes need at least two rows for the split.
 
-License
+Evaluate the rule-based detector and, when trained, the Random Forest model on
+the same held-out split:
 
-This project is intended for educational and learning purposes.
+```text
+python evaluate.py
+```
+
+If `data/dataset.csv` is missing, the script prints instructions to obtain and
+place a real labelled dataset. Evaluation does not create data or substitute
+sample metrics. The metrics depend on the dataset and are not a claim about
+real-world detection performance.
+
+| Metric | Rule-based | Random Forest |
+| --- | --- | --- |
+| Accuracy | — | — |
+| Precision | — | — |
+| Recall | — | — |
+| F1 score | — | — |
+
+Fill in this table only with results produced by `evaluate.py` on your selected
+labelled dataset.
+
+## Tests
+
+```text
+python -m pytest
+```
+
+## Project files
+
+- `detector.py` — URL features, rule analysis, and optional model inference.
+- `gui.py` — Tkinter GUI, CSV history, and report export.
+- `app.py` — command-line interface using the compatibility function.
+- `train_model.py` — dataset loading, model training, and holdout metrics.
+- `evaluate.py` — rule-based and trained-model comparison.
+- `tests/` — focused detector tests.
+- `data/dataset.csv` — user-provided labelled dataset (not included).
+- `model/phishing_url_detector.joblib` — generated model (not included).

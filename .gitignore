@@ -3,6 +3,11 @@ __pycache__/
 *.py[cod]
 *$py.class
 
+# Local labelled data and generated model artifacts
+/data/*
+!/data/.gitkeep
+/model/*.joblib
+
 # C extensions
 *.so
 

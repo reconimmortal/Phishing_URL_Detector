@@ -1,15 +1,3 @@
-# Requirements for Phishing URL Detector
-
-# Python Version
-
-Python >= 3.10
-# Standard Library Modules Used
-tkinter
-datetime
-os
-re
-csv
-urllib
-# No external packages required
-
-# No external packages required
+scikit-learn
+pandas
+joblib

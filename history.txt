@@ -54,3 +54,43 @@ URL         : https://flipkard.com
 Result      : SAFE URL
 ==================================================
 
+==================================================
+PHISHING URL DETECTOR - SCAN REPORT
+==================================================
+Date & Time : 10-07-2026 19:35:44
+URL         : https://www.wikipiedia.org
+Result      : SAFE URL
+==================================================
+
+==================================================
+PHISHING URL DETECTOR - SCAN REPORT
+==================================================
+Date & Time : 10-07-2026 19:36:33
+URL         : https://secure-update-account.free-hosting.net
+Result      : PHISHING URL
+==================================================
+
+==================================================
+PHISHING URL DETECTOR - SCAN REPORT
+==================================================
+Date & Time : 15-10-2026 11:56:38
+URL         : http://account-verify.example.com/update
+Result      : PHISHING URL
+==================================================
+
+==================================================
+PHISHING URL DETECTOR - SCAN REPORT
+==================================================
+Date & Time : 15-10-2026 11:57:49
+URL         : https://www.w3.org
+Result      : SAFE URL
+==================================================
+
+==================================================
+PHISHING URL DETECTOR - SCAN REPORT
+==================================================
+Date & Time : 15-10-2026 12:01:03
+URL         : http://bank-alert.example.com/confirm
+Result      : PHISHING URL
+==================================================
+

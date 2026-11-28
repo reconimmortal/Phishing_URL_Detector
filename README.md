@@ -5,6 +5,21 @@ URL rules with optional machine learning, bounded network enrichment, offline
 and vendor threat intelligence, and a defanged report. A verdict is not proof
 that a site is safe or malicious.
 
+Developed by Logeshwaran
+
+## Features
+
+- Explainable URL rules for host structure, keywords, IP addresses, shorteners,
+  punycode, and suspicious TLDs.
+- Optional metadata-validated Random Forest classification, with rule-based
+  fallback when no usable model is available.
+- Optional DNS, RDAP, TLS, and redirect enrichment with timeouts, destination
+  checks, and a SQLite TTL cache.
+- Optional Google Safe Browsing, VirusTotal, offline blocklist, and domain
+  allowlist checks.
+- Tkinter GUI, command-line scanner, FastAPI service, and `.eml` link scanner.
+- Defanged output and redaction of URL user-info, query contents, and fragments.
+
 ## Architecture
 
 ```text
@@ -53,6 +68,22 @@ Threat-intelligence API keys are optional. Missing keys skip those lookups.
 When enabled, the submitted URL is shared with the configured provider; do
 not submit URLs containing credentials, private tokens, or other sensitive
 query parameters.
+
+## Project structure
+
+```text
+api/                 FastAPI endpoints
+data/feeds/          Optional local threat-intelligence feeds
+detector/            Parsing, rules, ML, enrichment, intelligence, verdict
+tests/               Unit and mocked-network tests
+app.py               Compatibility CLI entry point
+cli.py               URL and file scanning CLI
+email_scan.py        .eml URL extraction and scanning
+gui.py               Tkinter interface
+train_model.py       Model training
+evaluate.py          Rule/ML evaluation
+scan_history.py      CSV history and report export
+```
 
 ## Usage
 
@@ -202,16 +233,7 @@ Recall is highlighted because phishing misses matter; precision, F1,
 false-positive rate, accuracy, and confusion matrix are also reported. Use
 only metrics printed from your own real dataset run in project results.
 
-| Metric | Rule-based | Random Forest |
-| --- | --- | --- |
-| Recall | — | — |
-| Precision | — | — |
-| F1 score | — | — |
-| False-positive rate | — | — |
-| Accuracy | — | — |
-
-No values are filled in because no labelled dataset is present in this
-workspace.
+Results: not yet evaluated on a real dataset.
 
 ## Tests
 

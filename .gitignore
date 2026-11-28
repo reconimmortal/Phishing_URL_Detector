@@ -6,7 +6,15 @@ __pycache__/
 # Local labelled data and generated model artifacts
 /data/*
 !/data/.gitkeep
+!/data/feeds/
+!/data/feeds/.gitkeep
+/data/feeds/*
+!/data/feeds/.gitkeep
+/data/dataset.csv
+/data/tranco*.csv
+/data/cache.sqlite3
 /model/*.joblib
+.env
 
 # C extensions
 *.so

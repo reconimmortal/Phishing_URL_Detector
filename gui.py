@@ -1,201 +1,190 @@
-import csv
-import json
+"""Tkinter analyst interface backed by the shared detector verdict."""
+
 from pathlib import Path
-import shutil
 import tkinter as tk
 from tkinter import filedialog, messagebox
 import webbrowser
-from datetime import datetime
-from detector import analyze_url
 
-HISTORY_FILE = Path(__file__).resolve().parent / "history.csv"
+from detector.config import get_settings
+from detector.logging_config import configure_logging
+from detector.verdict import scan_url
+from scan_history import (
+    default_history_file,
+    export_history,
+    history_files,
+    latest_history_file,
+    log_scan,
+)
 
-def check_url():
-    url = entry.get().strip()
-
-    if url == "":
-        messagebox.showwarning("Warning", "Please enter a URL!")
-        return
-
-    try:
-        result = analyze_url(url)
-    except (ValueError, OSError, ImportError) as error:
-        messagebox.showerror("Detection error", str(error))
-        return
-
-    if result.label == "SAFE URL":
-        result_label.config(
-            text=f"{result.label}  |  Score: {result.score}  |  Mode: {result.method}",
-            fg="green",
-        )
-    else:
-        result_label.config(
-            text=f"{result.label}  |  Score: {result.score}  |  Mode: {result.method}",
-            fg="red",
-        )
-
-    reasons = result.reasons or ["No suspicious rule indicators were triggered."]
-    reasons_label.config(text="Reasons:\n" + "\n".join(f"• {reason}" for reason in reasons))
-
-    current_time = datetime.now().astimezone().isoformat(timespec="seconds")
-    time_label.config(text=f"Checked at: {current_time}")
-
-    try:
-        write_header = not HISTORY_FILE.exists() or HISTORY_FILE.stat().st_size == 0
-        with HISTORY_FILE.open("a", newline="", encoding="utf-8") as file:
-            writer = csv.DictWriter(
-                file,
-                fieldnames=("date", "url", "label", "score", "reasons"),
-            )
-            if write_header:
-                writer.writeheader()
-            writer.writerow(
-                {
-                    "date": current_time,
-                    "url": url,
-                    "label": result.label,
-                    "score": result.score,
-                    "reasons": json.dumps(result.reasons, ensure_ascii=False),
-                }
-            )
-    except OSError as error:
-        messagebox.showerror("Logging error", f"Could not write scan history:\n{error}")
+HISTORY_FILE = default_history_file()
 
 
-def clear():
-    entry.delete(0, tk.END)
-    result_label.config(text="")
-    reasons_label.config(text="")
-    time_label.config(text="")
+def scan_for_gui(url: str):
+    settings = get_settings()
+    return scan_url(url, enrich=settings.enrichment_enabled)
 
 
-def view_history():
-    if HISTORY_FILE.exists():
-        if not webbrowser.open(HISTORY_FILE.resolve().as_uri()):
-            messagebox.showerror("History", "Could not open the scan history file.")
-    else:
-        messagebox.showinfo("History", "No history found!")
+def main() -> None:
+    configure_logging()
+    window = tk.Tk()
+    window.title("Phishing URL Detector")
+    window.geometry("580x660")
+    window.resizable(True, False)
 
-
-def export_report():
-    if not HISTORY_FILE.exists():
-        messagebox.showinfo("Export report", "There is no scan history to export.")
-        return
-
-    destination = filedialog.asksaveasfilename(
-        title="Export scan report",
-        defaultextension=".csv",
-        initialfile="phishing_scan_report.csv",
-        filetypes=(("CSV files", "*.csv"), ("All files", "*.*")),
+    title = tk.Label(
+        window,
+        text="PHISHING URL TRIAGE",
+        font=("Arial", 18, "bold"),
+        fg="darkblue",
     )
-    if not destination:
-        return
-    try:
-        shutil.copyfile(HISTORY_FILE, Path(destination))
-    except OSError as error:
-        messagebox.showerror("Export report", f"Could not export the report:\n{error}")
-        return
-    messagebox.showinfo("Export report", "Scan report exported successfully.")
+    title.pack(pady=10)
+    entry = tk.Entry(window, width=58, font=("Arial", 11))
+    entry.pack(pady=10)
+
+    result_label = tk.Label(window, text="", font=("Arial", 18, "bold"))
+    result_label.pack(pady=10)
+    reasons_label = tk.Label(
+        window,
+        text="",
+        font=("Arial", 10),
+        justify="left",
+        wraplength=540,
+        anchor="w",
+    )
+    reasons_label.pack(fill="x", padx=20)
+    time_label = tk.Label(window, text="", font=("Arial", 10))
+    time_label.pack(pady=8)
+    status_label = tk.Label(
+        window,
+        text="",
+        font=("Arial", 9),
+        fg="gray",
+        wraplength=540,
+        justify="left",
+    )
+    status_label.pack(fill="x", padx=20, pady=4)
+    active_history_file = latest_history_file(HISTORY_FILE)
+
+    def check_url() -> None:
+        nonlocal active_history_file
+        url = entry.get().strip()
+        if not url:
+            messagebox.showwarning("Warning", "Please enter a URL.")
+            return
+        try:
+            result = scan_for_gui(url)
+        except ValueError as error:
+            messagebox.showerror("Invalid URL", str(error))
+            return
+
+        color = {
+            "SAFE": "green",
+            "SUSPICIOUS": "darkorange",
+            "PHISHING": "red",
+        }[result.label]
+        result_label.config(
+            text=f"{result.label}  |  Risk: {result.risk_score}/100",
+            fg=color,
+        )
+        reasons = result.reasons or ["No risk indicators were triggered."]
+        reasons_label.config(
+            text=f"Scanned URL: {result.defanged_url}\nReasons:\n"
+            + "\n".join(f"• {reason}" for reason in reasons)
+        )
+        time_label.config(text=f"Checked at: {result.checked_at}")
+        window.update_idletasks()
+
+        try:
+            active_history_file = log_scan(HISTORY_FILE, url, result)
+            if active_history_file == HISTORY_FILE.resolve():
+                status_label.config(text=f"History saved to: {active_history_file}")
+            else:
+                status_label.config(
+                    text=f"Primary history file unavailable; saved to: {active_history_file}"
+                )
+        except OSError as error:
+            status_label.config(
+                text=f"Scan result is shown, but history could not be saved: {error}",
+                fg="darkorange",
+            )
+
+    def clear() -> None:
+        entry.delete(0, tk.END)
+        result_label.config(text="")
+        reasons_label.config(text="")
+        time_label.config(text="")
+        status_label.config(text="", fg="gray")
+
+    def view_history() -> None:
+        history_file = latest_history_file(HISTORY_FILE)
+        if history_file.exists():
+            if not webbrowser.open(history_file.resolve().as_uri()):
+                messagebox.showerror("History", "Could not open scan history.")
+        else:
+            messagebox.showinfo("History", "No history found.")
+
+    def export_report() -> None:
+        available_histories = history_files(HISTORY_FILE)
+        if not available_histories:
+            messagebox.showinfo("Export report", "There is no scan history to export.")
+            return
+        destination = filedialog.asksaveasfilename(
+            title="Export scan report",
+            defaultextension=".csv",
+            initialfile="phishing_scan_report.csv",
+            filetypes=(("CSV files", "*.csv"), ("All files", "*.*")),
+        )
+        if not destination:
+            return
+        try:
+            export_history(available_histories, Path(destination))
+        except OSError as error:
+            messagebox.showerror("Export report", f"Could not export the report:\n{error}")
+            return
+        messagebox.showinfo("Export report", "Scan report exported successfully.")
+
+    tk.Button(
+        window,
+        text="Scan URL",
+        command=check_url,
+        bg="blue",
+        fg="white",
+        width=22,
+    ).pack(pady=5)
+    tk.Button(window, text="Clear", command=clear, width=22).pack(pady=5)
+    tk.Button(
+        window,
+        text="View History",
+        command=view_history,
+        bg="green",
+        fg="white",
+        width=22,
+    ).pack(pady=5)
+    tk.Button(
+        window,
+        text="Export Report",
+        command=export_report,
+        bg="darkgreen",
+        fg="white",
+        width=22,
+    ).pack(pady=5)
+    tk.Button(
+        window,
+        text="Exit",
+        command=window.destroy,
+        bg="red",
+        fg="white",
+        width=22,
+    ).pack(pady=5)
+
+    tk.Label(
+        window,
+        text="Heuristic triage is not a guarantee of safety.",
+        font=("Arial", 9),
+        fg="gray",
+    ).pack(side="bottom", pady=10)
+    window.mainloop()
 
 
-window = tk.Tk()
-window.title("Phishing URL Detector")
-window.geometry("560x610")
-window.resizable(True, False)
-
-title = tk.Label(
-    window,
-    text="🛡️ PHISHING URL DETECTOR",
-    font=("Arial", 18, "bold"),
-    fg="darkblue"
-)
-title.pack(pady=10)
-entry = tk.Entry(
-    window,
-    width=50,
-    font=("Arial", 11)
-)
-entry.pack(pady=10)
-
-check_btn = tk.Button(
-    window,
-    text="Check URL",
-    command=check_url,
-    bg="blue",
-    fg="white",
-    width=20,
-    height=1
-)
-check_btn.pack(pady=5)
-
-clear_btn = tk.Button(
-    window,
-    text="Clear",
-    command=clear,
-    width=20
-)
-clear_btn.pack(pady=5)
-
-history_btn = tk.Button(
-    window,
-    text="View History",
-    command=view_history,
-    bg="green",
-    fg="white",
-    width=20
-)
-history_btn.pack(pady=5)
-
-export_btn = tk.Button(
-    window,
-    text="Export Report",
-    command=export_report,
-    bg="darkgreen",
-    fg="white",
-    width=20
-)
-export_btn.pack(pady=5)
-
-exit_btn = tk.Button(
-    window,
-    text="Exit",
-    command=window.destroy,
-    bg="red",
-    fg="white",
-    width=20
-)
-exit_btn.pack(pady=5)
-
-result_label = tk.Label(
-    window,
-    text="",
-    font=("Arial", 18, "bold")
-)
-result_label.pack(pady=15)
-
-reasons_label = tk.Label(
-    window,
-    text="",
-    font=("Arial", 10),
-    justify="left",
-    wraplength=520,
-    anchor="w",
-)
-reasons_label.pack(fill="x", padx=20)
-
-time_label = tk.Label(
-    window,
-    text="",
-    font=("Arial", 10)
-)
-time_label.pack()
-
-footer = tk.Label(
-    window,
-    text="Developed by Logesh Waran | Version 1.0",
-    font=("Arial", 9),
-    fg="gray"
-)
-footer.pack(side="bottom", pady=10)
-
-window.mainloop()
+if __name__ == "__main__":
+    main()

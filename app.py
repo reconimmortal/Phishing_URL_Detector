@@ -1,7 +1,7 @@
-from detector import detect_phishing
+"""Compatibility launcher for the new command-line interface."""
 
-url = input("Enter URL: ")
+from cli import main
 
-result = detect_phishing(url)
 
-print("Result:", result)
+if __name__ == "__main__":
+    raise SystemExit(main())

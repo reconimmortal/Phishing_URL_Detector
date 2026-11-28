@@ -1,3 +1,10 @@
-scikit-learn
-pandas
-joblib
+cryptography>=43.0
+fastapi>=0.115
+httpx>=0.27
+joblib>=1.4
+pandas>=2.2
+pytest>=8.0
+python-dotenv>=1.0
+requests>=2.32
+scikit-learn>=1.5
+uvicorn[standard]>=0.30

@@ -31,6 +31,23 @@ def test_api_health_and_scan_return_defanged_urls() -> None:
     assert body["defanged_url"] == body["url"]
 
 
+def test_api_scan_redacts_userinfo_query_and_fragment() -> None:
+    response = client.post(
+        "/scan",
+        json={
+            "url": "https://qa-user:qa-pass@example.com/login"
+            "?token=QA-DUMMY-TOKEN#access_token=QA-DUMMY-FRAGMENT"
+        },
+    )
+
+    assert response.status_code == 200
+    result_url = response.json()["url"]
+    assert result_url == "hxxps://example[.]com/login?[REDACTED]#[REDACTED]"
+    assert "qa-user" not in result_url
+    assert "qa-pass" not in result_url
+    assert "QA-DUMMY" not in result_url
+
+
 def test_api_batch_validates_size_and_scans() -> None:
     response = client.post(
         "/scan/batch",

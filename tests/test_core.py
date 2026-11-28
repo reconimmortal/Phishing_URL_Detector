@@ -35,8 +35,37 @@ def test_defanged_url_obfuscates_host_and_scheme() -> None:
 def test_defanged_url_also_obfuscates_nested_query_url() -> None:
     value = defang_url("https://example.test/next?url=https://evil.test/path")
 
-    assert "https://" not in value
-    assert "evil[.]test" in value
+    assert value == "hxxps://example[.]test/next?[REDACTED]"
+
+
+def test_defanged_url_redacts_userinfo_query_and_fragment_values() -> None:
+    value = defang_url(
+        "https://qa-user:qa-pass@example.com/login"
+        "?access_token=QA-DUMMY-TOKEN&q=bank"
+        "&X-Amz-Signature=QA-DUMMY-SIGNATURE#id_token=QA-DUMMY-FRAGMENT"
+    )
+
+    assert value == "hxxps://example[.]com/login?[REDACTED]#[REDACTED]"
+    assert "qa-user" not in value
+    assert "qa-pass" not in value
+    assert "QA-DUMMY" not in value
+
+
+def test_verdict_dict_does_not_expose_sensitive_url_values() -> None:
+    verdict = scan_url(
+        "https://qa-user:qa-pass@example.com/login?token=QA-DUMMY-TOKEN",
+        use_ml=False,
+        intelligence=False,
+    )
+
+    assert "qa-user" not in verdict.url
+    assert "qa-pass" not in verdict.url
+    assert "QA-DUMMY-TOKEN" not in verdict.url
+    assert verdict.url == verdict.defanged_url
+    assert "qa-user" not in verdict.to_dict()["url"]
+    assert "qa-pass" not in verdict.to_dict()["url"]
+    assert "QA-DUMMY-TOKEN" not in verdict.to_dict()["url"]
+    assert "?[REDACTED]" in verdict.to_dict()["url"]
 
 
 def test_allowlist_only_reduces_weak_evidence() -> None:

@@ -125,6 +125,20 @@ def test_export_defangs_legacy_history_rows(tmp_path) -> None:
     assert "https://example.com" not in output
 
 
+def test_scan_history_does_not_store_sensitive_url_values(tmp_path) -> None:
+    url = "https://qa-user:qa-pass@example.com/login?token=QA-DUMMY-TOKEN"
+    result = analyze_url(url, use_ml=False)
+    history_file = tmp_path / "history.csv"
+
+    log_scan(history_file, url, result)
+
+    content = history_file.read_text(encoding="utf-8")
+    assert "qa-user" not in content
+    assert "qa-pass" not in content
+    assert "QA-DUMMY-TOKEN" not in content
+    assert "?[REDACTED]" in content
+
+
 def test_export_includes_primary_and_fallback_history_files(tmp_path) -> None:
     primary = tmp_path / "history.csv"
     fallback = tmp_path / "history_20261128_132410.csv"

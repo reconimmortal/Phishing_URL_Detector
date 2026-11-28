@@ -67,7 +67,10 @@ and writes scans to a per-user application data `logs/history.csv` file.
 Locked history files are retried three times before a timestamped fallback is
 created, with the selected path shown in the GUI. New log entries and exported
 reports use defanged URLs (`hxxp`/`hxxps`, `[.]`, and `[@]`). Legacy rows are
-defanged when exported.
+defanged when exported. URL user-info is removed and query/fragment contents
+are replaced with `[REDACTED]` in analyst-facing output; detection still runs
+on the original input. Optional reputation providers receive submitted URLs,
+so do not enable them for URLs containing sensitive data.
 
 ### CLI
 

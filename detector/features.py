@@ -26,6 +26,10 @@ FEATURE_NAMES = (
 COMMON_TWO_PART_SUFFIXES = {"co.uk", "com.au", "co.in", "com.br", "co.nz"}
 
 
+def _redact_component(value: str) -> str:
+    return "[REDACTED]" if value else ""
+
+
 @dataclass(frozen=True)
 class ParsedURL:
     original: str
@@ -154,7 +158,13 @@ def defang_url(url: str) -> str:
     parsed = parse_url(normalized)
     scheme = "hxxps" if parsed.parts.scheme.lower() == "https" else "hxxp"
     safe = urlunsplit(
-        (scheme, parsed.parts.netloc, parsed.parts.path, parsed.parts.query, parsed.parts.fragment)
+        (
+            scheme,
+            parsed.parts.netloc.rsplit("@", 1)[-1],
+            parsed.parts.path,
+            _redact_component(parsed.parts.query),
+            _redact_component(parsed.parts.fragment),
+        )
     )
     return defang_text(safe)
 

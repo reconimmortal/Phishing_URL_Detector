@@ -86,6 +86,7 @@ def build_verdict(
     url: str,
     layers: dict[str, LayerResult],
 ) -> Verdict:
+    safe_url = defang_url(url)
     score = _aggregate(layers)
     if score >= PHISHING_THRESHOLD:
         label = "PHISHING"
@@ -100,8 +101,8 @@ def build_verdict(
         for reason in result.reasons
     ]
     return Verdict(
-        url=url,
-        defanged_url=defang_url(url),
+        url=safe_url,
+        defanged_url=safe_url,
         label=label,
         risk_score=score,
         reasons=reasons,

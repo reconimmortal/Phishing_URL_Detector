@@ -1,5 +1,6 @@
 """Tkinter analyst interface backed by the shared detector verdict."""
 
+from collections.abc import Callable
 from pathlib import Path
 import tkinter as tk
 from tkinter import filedialog, messagebox
@@ -29,11 +30,18 @@ def format_checked_at(timestamp: str) -> str:
     return format_local_timestamp(timestamp, include_timezone=False)
 
 
-def main() -> None:
+def create_window() -> tuple[
+    tk.Tk,
+    tk.Entry,
+    Callable[[], None],
+    tk.Label,
+    tk.Label,
+    tk.Label,
+]:
     configure_logging()
     window = tk.Tk()
     window.title("Phishing URL Detector")
-    window.geometry("760x700")
+    window.geometry("900x700")
     window.resizable(True, True)
 
     title = tk.Label(
@@ -53,10 +61,10 @@ def main() -> None:
         text="",
         font=("Arial", 10),
         justify="left",
-        wraplength=680,
-        anchor="w",
+        wraplength=800,
+        anchor="center",
     )
-    reasons_label.pack(fill="x", padx=32)
+    reasons_label.pack(fill="x", padx=40)
     time_label = tk.Label(window, text="", font=("Arial", 10))
     time_label.pack(pady=8)
     status_label = tk.Label(
@@ -64,10 +72,10 @@ def main() -> None:
         text="",
         font=("Arial", 9),
         fg="gray",
-        wraplength=680,
+        wraplength=800,
         justify="left",
     )
-    status_label.pack(fill="x", padx=32, pady=4)
+    status_label.pack(fill="x", padx=40, pady=4)
     active_history_file = latest_history_file(HISTORY_FILE)
 
     def check_url() -> None:
@@ -197,6 +205,12 @@ def main() -> None:
         font=("Arial", 9),
         fg="gray",
     ).pack(side="bottom", pady=10)
+
+    return window, entry, check_url, result_label, reasons_label, time_label
+
+
+def main() -> None:
+    window, *_ = create_window()
     window.mainloop()
 
 

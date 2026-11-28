@@ -83,6 +83,9 @@ gui.py               Tkinter interface
 train_model.py       Model training
 evaluate.py          Rule/ML evaluation
 scan_history.py      CSV history and report export
+make_screenshots.py  Capture verified results from the real GUI
+requirements-dev.txt Optional screenshot dependency (Pillow)
+screenshots/         Real GUI scan screenshots
 ```
 
 ## Usage
@@ -166,6 +169,32 @@ docker run --rm -p 127.0.0.1:8000:8000 phishing-triage
 The image starts with network enrichment disabled, runs as a non-root user,
 and does not include `.env`, datasets, feeds, or model artifacts. Mount data
 and model directories if you need persistence or trained inference.
+
+## Current status
+
+Rule-based detection is active. The ML model, live network enrichment, and
+offline blocklist are optional and disabled until configured.
+
+## Screenshots
+
+Regenerate these captures with `python make_screenshots.py` after installing
+`requirements-dev.txt`.
+
+Google homepage scan — SAFE:
+
+![Google homepage scan](screenshots/safe-google.png)
+
+GitHub login scan — SAFE:
+
+![GitHub login scan](screenshots/safe-github-login.png)
+
+IP-host phishing scan — PHISHING:
+
+![IP-host phishing scan](screenshots/phishing-ip.png)
+
+PayPal-themed phishing scan — PHISHING:
+
+![PayPal-themed phishing scan](screenshots/phishing-paypal.png)
 
 ## Layer details and safety
 

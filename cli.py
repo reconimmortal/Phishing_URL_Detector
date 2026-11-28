@@ -11,6 +11,7 @@ import sys
 from detector.features import defang_text, defang_url, parse_url
 from detector.logging_config import configure_logging
 from detector.verdict import scan_url
+from scan_history import format_local_timestamp, local_timezone_label
 
 MAX_URLS_PER_FILE = 10_000
 MAX_INPUT_FILE_BYTES = 5_000_000
@@ -66,14 +67,30 @@ def scan_file(path: Path, *, enrich: bool = False) -> list[dict]:
 
 
 def render_reports(reports: list[dict], output_format: str) -> str:
+    display_reports = []
+    for report in reports:
+        row = dict(report)
+        checked_at = row.get("checked_at")
+        if checked_at:
+            row["checked_at"] = format_local_timestamp(checked_at)
+            row["timestamp_utc"] = checked_at
+        display_reports.append(row)
     if output_format == "json":
-        return json.dumps(reports, indent=2, ensure_ascii=False)
-    fields = ("url", "defanged_url", "label", "risk_score", "reasons", "checked_at")
+        return json.dumps(display_reports, indent=2, ensure_ascii=False)
+    fields = (
+        "url",
+        "defanged_url",
+        "label",
+        "risk_score",
+        "reasons",
+        "checked_at",
+        "timestamp_utc",
+    )
     stream = io.StringIO(newline="")
     writer = csv.DictWriter(stream, fieldnames=fields)
     writer.writeheader()
-    for report in reports:
-        row = dict(report)
+    for row in display_reports:
+        row = dict(row)
         row["reasons"] = json.dumps(row["reasons"], ensure_ascii=False)
         writer.writerow({field: row.get(field, "") for field in fields})
     return stream.getvalue()

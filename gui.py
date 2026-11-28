@@ -11,6 +11,7 @@ from detector.verdict import scan_url
 from scan_history import (
     default_history_file,
     export_history,
+    format_local_timestamp,
     history_files,
     latest_history_file,
     log_scan,
@@ -24,12 +25,16 @@ def scan_for_gui(url: str):
     return scan_url(url, enrich=settings.enrichment_enabled)
 
 
+def format_checked_at(timestamp: str) -> str:
+    return format_local_timestamp(timestamp, include_timezone=False)
+
+
 def main() -> None:
     configure_logging()
     window = tk.Tk()
     window.title("Phishing URL Detector")
-    window.geometry("580x660")
-    window.resizable(True, False)
+    window.geometry("760x700")
+    window.resizable(True, True)
 
     title = tk.Label(
         window,
@@ -48,10 +53,10 @@ def main() -> None:
         text="",
         font=("Arial", 10),
         justify="left",
-        wraplength=540,
+        wraplength=680,
         anchor="w",
     )
-    reasons_label.pack(fill="x", padx=20)
+    reasons_label.pack(fill="x", padx=32)
     time_label = tk.Label(window, text="", font=("Arial", 10))
     time_label.pack(pady=8)
     status_label = tk.Label(
@@ -59,10 +64,10 @@ def main() -> None:
         text="",
         font=("Arial", 9),
         fg="gray",
-        wraplength=540,
+        wraplength=680,
         justify="left",
     )
-    status_label.pack(fill="x", padx=20, pady=4)
+    status_label.pack(fill="x", padx=32, pady=4)
     active_history_file = latest_history_file(HISTORY_FILE)
 
     def check_url() -> None:
@@ -91,7 +96,7 @@ def main() -> None:
             text=f"Scanned URL: {result.defanged_url}\nReasons:\n"
             + "\n".join(f"• {reason}" for reason in reasons)
         )
-        time_label.config(text=f"Checked at: {result.checked_at}")
+        time_label.config(text=f"Checked at: {format_checked_at(result.checked_at)}")
         window.update_idletasks()
 
         try:
@@ -116,9 +121,15 @@ def main() -> None:
         status_label.config(text="", fg="gray")
 
     def view_history() -> None:
-        history_file = latest_history_file(HISTORY_FILE)
-        if history_file.exists():
-            if not webbrowser.open(history_file.resolve().as_uri()):
+        available_histories = history_files(HISTORY_FILE)
+        if available_histories:
+            display_file = HISTORY_FILE.parent.parent / "history_view.csv"
+            try:
+                export_history(available_histories, display_file)
+            except OSError as error:
+                messagebox.showerror("History", f"Could not prepare scan history:\n{error}")
+                return
+            if not webbrowser.open(display_file.resolve().as_uri()):
                 messagebox.showerror("History", "Could not open scan history.")
         else:
             messagebox.showinfo("History", "No history found.")
@@ -141,7 +152,10 @@ def main() -> None:
         except OSError as error:
             messagebox.showerror("Export report", f"Could not export the report:\n{error}")
             return
-        messagebox.showinfo("Export report", "Scan report exported successfully.")
+        messagebox.showinfo(
+            "Export report",
+            "Scan report exported successfully with local display times.",
+        )
 
     tk.Button(
         window,

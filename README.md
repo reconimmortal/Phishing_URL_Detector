@@ -102,6 +102,11 @@ defanged when exported. URL user-info is removed and query/fragment contents
 are replaced with `[REDACTED]` in analyst-facing output; detection still runs
 on the original input. Optional reputation providers receive submitted URLs,
 so do not enable them for URLs containing sensitive data.
+History CSV logs store a local display column (`DD-MM-YYYY hh:mm AM/PM TZ`)
+and a timezone-aware UTC ISO `timestamp_utc` column for sorting. Existing
+history files are migrated when the next scan is logged. The GUI's "Checked
+at" line uses local `DD-MM-YYYY hh:mm AM/PM` time; history, CLI, and exported
+reports include a short timezone abbreviation.
 
 ### CLI
 

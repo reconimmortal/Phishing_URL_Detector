@@ -1,3 +1,4 @@
+from datetime import datetime
 from email.message import EmailMessage
 from pathlib import Path
 
@@ -6,7 +7,7 @@ from fastapi.testclient import TestClient
 import cli
 from api.app import app
 from email_scan import extract_urls_from_eml
-from gui import scan_for_gui
+from gui import format_checked_at, scan_for_gui
 
 
 client = TestClient(app)
@@ -17,6 +18,17 @@ def test_gui_scan_function_uses_core_verdict() -> None:
 
     assert result.label == "PHISHING"
     assert result.evidence["rules"]["status"] == "ok"
+
+
+def test_gui_checked_at_uses_local_12_hour_time() -> None:
+    timestamp = "2026-01-02T03:04:05+00:00"
+    expected = datetime.fromisoformat(timestamp).astimezone().strftime(
+        "%d-%m-%Y %I:%M %p"
+    )
+
+    displayed = format_checked_at(timestamp)
+
+    assert displayed == expected
 
 
 def test_api_health_and_scan_return_defanged_urls() -> None:
@@ -102,7 +114,7 @@ def test_cli_json_and_csv_use_defanged_urls(monkeypatch) -> None:
             "label": "SAFE",
             "risk_score": 0,
             "reasons": [],
-            "checked_at": "timestamp",
+            "checked_at": "2026-01-02T03:04:05+00:00",
         },
     )
 
@@ -113,6 +125,9 @@ def test_cli_json_and_csv_use_defanged_urls(monkeypatch) -> None:
     assert "hxxps://example[.]com" in json_output
     assert "hxxps://example[.]com" in csv_output
     assert "https://example.com" not in json_output
+    assert "02-01-2026" in json_output
+    assert "timestamp_utc" in json_output
+    assert "timestamp_utc" in csv_output
 
 
 def test_email_scanner_extracts_hidden_href_and_visible_url(tmp_path: Path) -> None:

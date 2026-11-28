@@ -1,9 +1,16 @@
 import csv
+from datetime import datetime, timedelta
+from types import SimpleNamespace
 
 import pytest
 
 from detector import PHISHING_LABEL, SAFE_LABEL, analyze_url, detect_phishing
-from scan_history import export_history, log_scan
+from scan_history import (
+    export_history,
+    format_local_timestamp,
+    local_timezone_label,
+    log_scan,
+)
 
 
 def test_legitimate_url_is_safe() -> None:
@@ -79,6 +86,85 @@ def test_safe_and_phishing_scans_are_both_logged(tmp_path) -> None:
     assert rows[0]["url"] == "hxxps://www[.]wikipedia[.]org/about"
 
 
+def test_history_stores_utc_and_exports_local_time(tmp_path) -> None:
+    history_file = tmp_path / "history.csv"
+    report_file = tmp_path / "report.csv"
+    result = analyze_url("https://www.wikipedia.org/about", use_ml=False)
+
+    log_scan(history_file, "https://www.wikipedia.org/about", result)
+
+    with history_file.open(newline="", encoding="utf-8") as file:
+        logged_row = next(csv.DictReader(file))
+    logged_time = datetime.fromisoformat(logged_row["timestamp_utc"])
+    assert logged_time.tzinfo is not None
+    assert logged_time.utcoffset() == timedelta(0)
+    assert logged_row["date"] == format_local_timestamp(logged_row["timestamp_utc"])
+
+    export_history(history_file, report_file)
+
+    with report_file.open(newline="", encoding="utf-8") as file:
+        exported_row = next(csv.DictReader(file))
+    assert exported_row["date"] == format_local_timestamp(logged_row["timestamp_utc"])
+    assert exported_row["timestamp_utc"] == logged_row["timestamp_utc"]
+
+
+def test_local_timestamp_formatter_converts_utc_for_display() -> None:
+    timestamp = "2026-01-02T03:04:05+00:00"
+    expected = (
+        datetime.fromisoformat(timestamp).astimezone().strftime("%d-%m-%Y %I:%M %p")
+        + f" {local_timezone_label(timestamp)}"
+    )
+
+    assert format_local_timestamp(timestamp) == expected
+
+
+def test_history_uses_utc_timestamp_when_result_has_none(tmp_path) -> None:
+    history_file = tmp_path / "history.csv"
+    result = SimpleNamespace(
+        checked_at=None,
+        defanged_url="hxxps://example[.]com",
+        label=SAFE_LABEL,
+        score=0,
+        reasons=[],
+    )
+
+    log_scan(history_file, "https://example.com", result)
+
+    with history_file.open(newline="", encoding="utf-8") as file:
+        logged_time = datetime.fromisoformat(
+            next(csv.DictReader(file))["timestamp_utc"]
+        )
+    assert logged_time.tzinfo is not None
+    assert logged_time.utcoffset() == timedelta(0)
+
+
+def test_existing_history_is_migrated_before_appending(tmp_path) -> None:
+    history_file = tmp_path / "history.csv"
+    history_file.write_text(
+        "date,url,label,score,reasons\n"
+        "2026-01-02T03:04:05+00:00,hxxps://old[.]example,SAFE,0,[]\n",
+        encoding="utf-8",
+    )
+    result = analyze_url("https://new.example", use_ml=False)
+
+    log_scan(history_file, "https://new.example", result)
+
+    with history_file.open(newline="", encoding="utf-8") as file:
+        reader = csv.DictReader(file)
+        rows = list(reader)
+        assert reader.fieldnames == [
+            "date",
+            "timestamp_utc",
+            "url",
+            "label",
+            "score",
+            "reasons",
+        ]
+    assert len(rows) == 2
+    assert rows[0]["timestamp_utc"] == "2026-01-02T03:04:05+00:00"
+    assert rows[0]["date"] == format_local_timestamp(rows[0]["timestamp_utc"])
+
+
 def test_locked_history_falls_back_to_timestamped_file(tmp_path, monkeypatch) -> None:
     import scan_history
     from pathlib import Path
@@ -145,12 +231,12 @@ def test_export_includes_primary_and_fallback_history_files(tmp_path) -> None:
     destination = tmp_path / "report.csv"
     primary.write_text(
         "date,url,label,score,reasons\n"
-        "one,hxxps://safe[.]example,SAFE,0,[]\n",
+        "2026-11-28T10:00:00+00:00,hxxps://safe[.]example,SAFE,0,[]\n",
         encoding="utf-8",
     )
     fallback.write_text(
         "date,url,label,score,reasons\n"
-        "two,hxxps://phish[.]example,PHISHING,80,[]\n",
+        "2026-11-28T10:01:00+00:00,hxxps://phish[.]example,PHISHING,80,[]\n",
         encoding="utf-8",
     )
 
@@ -159,6 +245,7 @@ def test_export_includes_primary_and_fallback_history_files(tmp_path) -> None:
     with destination.open(newline="", encoding="utf-8") as file:
         rows = list(csv.DictReader(file))
     assert [row["label"] for row in rows] == ["SAFE", "PHISHING"]
+    assert all(row["timestamp_utc"] for row in rows)
 
 
 @pytest.mark.parametrize(
